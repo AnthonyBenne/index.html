@@ -57,8 +57,16 @@ function parseComm_(msg) {
     name = pm ? f.replace(pm[1], '').replace(/[,\s]+$/, '').trim() : '';
     to = line_(body, 'To').replace(/[A-Za-z].*$/, '').trim();   // "(201) 696-4291 Ben Anthony Cooper"
     length = line_(body, 'Length');
-    var pv = body.match(/(?:Voicemail Preview|Message):\*?\s*\n?\s*"?([^"\n]+)"?/i);
-    preview = pv ? pv[1].trim().slice(0, 300) : '';
+    // Text after the "Voicemail Preview" (or text "Message") heading; skip header lines like "*From:*"
+    preview = '';
+    var pv = body.match(/(?:Voicemail Preview|Text Message|^\s*\*?Message)\s*:?\*?[ \t]*\n?([\s\S]{0,600})/im);
+    if (pv) {
+      var ls = pv[1].split('\n');
+      for (var i = 0; i < ls.length; i++) {
+        var t = ls[i].replace(/^[\s\*"|]+|[\s\*"|]+$/g, '');
+        if (t && !/^(From|To|Received|Length|Date|Time)\s*:/i.test(t)) { preview = t.slice(0, 300); break; }
+      }
+    }
     if (!from) {
       var s = subject.match(/from\s+(.+?)\s+on\s+\d/i);
       from = s ? s[1] : '';
@@ -104,4 +112,26 @@ function syncComms() {
   } finally {
     lock.releaseLock();
   }
+}
+
+// One-time repair: rewrite Reason cells that captured an email header (e.g. "*From:* ...").
+function repairCommsReasons() {
+  var sheet = SpreadsheetApp.openById(CRM_ID).getSheets()[0];
+  var data = sheet.getDataRange().getValues();
+  var parsed = [];
+  GmailApp.search(COMMS_QUERY, 0, 100).forEach(function (t) {
+    t.getMessages().forEach(function (m) { parsed.push(parseComm_(m)); });
+  });
+  var fixed = 0;
+  for (var r = 1; r < data.length; r++) {
+    if (!/^\s*\*?From/i.test(String(data[r][5]))) continue;
+    for (var i = 0; i < parsed.length; i++) {
+      var c = parsed[i];
+      if (c.phone === data[r][2] && c.source === data[r][6] && c.reason &&
+          Math.abs(new Date(c.when) - new Date(data[r][0])) < 300000) {
+        sheet.getRange(r + 1, 6).setValue(c.reason); fixed++; break;
+      }
+    }
+  }
+  console.log('Repaired ' + fixed + ' row(s)');
 }
