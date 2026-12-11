@@ -90,6 +90,7 @@ function doPost(e) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return json_({ok: false, error: 'email'});
     if (market !== 'Connecticut' && market !== 'New Jersey') market = '';
     var method = clean_(data.method, 10) === 'video' ? 'video' : 'phone';
+    var smsOptIn = data.smsConsent === true;
 
     lock.waitLock(20000);
     var match = null;
@@ -108,6 +109,7 @@ function doPost(e) {
       'Email: ' + email
     ];
     if (market) lines.push('Market: ' + market);
+    lines.push('SMS opt-in: ' + (smsOptIn ? 'Yes' : 'No'));
     lines.push('');
     lines.push(method === 'video'
       ? 'Join with the Google Meet link in this invitation.'
@@ -147,7 +149,8 @@ function doPost(e) {
       SpreadsheetApp.openById(CRM_ID).getSheets()[0].appendRow([
         new Date(), first + ' ' + last, phone, email, market, '', 'Website',
         match.day.long + ' at ' + match.slot.label + ' ET', 'New',
-        method === 'video' ? 'Video call (Google Meet)' : 'Phone call'
+        (method === 'video' ? 'Video call (Google Meet)' : 'Phone call') +
+          (smsOptIn ? ' | SMS opt-in: YES via website checkbox ' + Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm z') : ' | SMS opt-in: No')
       ]);
     } catch (crmErr) { console.error('CRM write failed: ' + crmErr); }
     return json_({ok: true, when: match.day.long + ' at ' + match.slot.label, method: method});
