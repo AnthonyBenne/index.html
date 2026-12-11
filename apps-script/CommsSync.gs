@@ -6,7 +6,7 @@
  * Run setupCommsSync() once from the editor to install the trigger and backfill 30 days.
  */
 var COMMS_KEY = 'commsSyncedIds';
-var COMMS_QUERY = '(from:notify@ringcentral.com OR from:service@ringcentral.com OR from:api-no-reply@800.com) ' +
+var COMMS_QUERY = 'in:anywhere (from:notify@ringcentral.com OR from:service@ringcentral.com OR from:api-no-reply@800.com) ' +
   '(subject:"Voice Message" OR subject:"Missed Call" OR subject:"Text Message" OR subject:"new voicemail") newer_than:30d';
 
 function setupCommsSync() {
